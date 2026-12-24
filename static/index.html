@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Assistant éducation Côte d’Ivoire</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+    label { display: block; margin-top: 1rem; font-weight: 600; }
+    input, textarea, select { width: 100%; box-sizing: border-box; padding: .6rem; margin-top: .3rem; }
+    button { margin-top: 1rem; margin-right: .5rem; padding: .6rem 1rem; cursor: pointer; }
+    #answer { white-space: pre-wrap; background: #f4f4f4; padding: 1rem; margin-top: 1rem; }
+    #status { color: #555; }
+  </style>
+</head>
+<body>
+  <h1>Assistant éducation Côte d’Ivoire</h1>
+  <p>Posez une question de la 6e à la Terminale, envoyez une photo ou enregistrez votre question.</p>
+  <form id="question-form">
+    <label for="question">Votre question</label>
+    <textarea id="question" rows="4" required></textarea>
+    <label for="matiere">Matière (facultatif)</label>
+    <input id="matiere" placeholder="Mathématiques, Physique-Chimie, SVT…">
+    <label for="niveau">Niveau et série (facultatif)</label>
+    <input id="niveau" placeholder="6e, 2nde C, Terminale D…">
+    <button type="submit">Envoyer la question</button>
+  </form>
+  <form id="image-form">
+    <label for="image">Photo ou capture d’écran</label>
+    <input id="image" type="file" accept="image/*" required>
+    <button type="submit">Envoyer l’image</button>
+  </form>
+  <form id="audio-form">
+    <label for="audio">Note vocale</label>
+    <input id="audio" type="file" accept="audio/*" required>
+    <button type="submit">Envoyer le vocal</button>
+  </form>
+  <p id="status"></p>
+  <div id="extracted"></div>
+  <div id="answer"></div>
+  <script>
+    const status = document.getElementById('status');
+    const answer = document.getElementById('answer');
+    const extracted = document.getElementById('extracted');
+
+    function fields() {
+      return {
+        question: document.getElementById('question').value,
+        matiere: document.getElementById('matiere').value,
+        niveau_serie: document.getElementById('niveau').value
+      };
+    }
+
+    async function send(url, options) {
+      status.textContent = 'Traitement en cours…';
+      answer.textContent = '';
+      extracted.textContent = '';
+      try {
+        const response = await fetch(url, options);
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || 'Erreur du serveur');
+        if (data.extracted_text) extracted.textContent = 'Transcription : ' + data.extracted_text;
+        answer.textContent = data.answer;
+        status.textContent = '';
+      } catch (error) {
+        status.textContent = error.message;
+      }
+    }
+
+    document.getElementById('question-form').addEventListener('submit', event => {
+      event.preventDefault();
+      send('/api/questions', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(fields())
+      });
+    });
+
+    document.getElementById('image-form').addEventListener('submit', event => {
+      event.preventDefault();
+      const data = new FormData();
+      data.append('image', document.getElementById('image').files[0]);
+      const values = fields();
+      data.append('question', values.question);
+      data.append('matiere', values.matiere);
+      data.append('niveau_serie', values.niveau_serie);
+      send('/api/questions/image', {method: 'POST', body: data});
+    });
+
+    document.getElementById('audio-form').addEventListener('submit', event => {
+      event.preventDefault();
+      const data = new FormData();
+      data.append('audio', document.getElementById('audio').files[0]);
+      const values = fields();
+      data.append('question', values.question);
+      data.append('matiere', values.matiere);
+      data.append('niveau_serie', values.niveau_serie);
+      send('/api/questions/audio', {method: 'POST', body: data});
+    });
+  </script>
+</body>
+</html>
